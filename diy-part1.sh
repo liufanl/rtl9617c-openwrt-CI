@@ -201,19 +201,6 @@ case "$MODE" in
     ;;
 esac
 
-# ---- 4.3 ddns-go 前端 —— 仅 all ----
-# xxosdev monorepo；后端 ddns-go 由 4.5 的 BACKENDS 表统一注入。
-if [ "$MODE" = "all" ]; then
-  if ! pkg_present luci-app-ddns-go; then
-    ddtmp="$(mktemp -d)/ddnsgo"
-    if clone "https://github.com/xxosdev/luci-app-ddns-go" "$ddtmp" "main"; then
-      inject_luci_pkg "$ddtmp/luci-app-ddns-go" luci-app-ddns-go
-    else
-      echo "::warning::luci-app-ddns-go 拉取失败，跳过"
-    fi
-  fi
-fi
-
 # ---- 4.4 插件清单：名称|仓库|分支|子目录（可空）----
 # all 模式全量启用；common 模式只拉 lucky；自定义包名模式只拉显式列出的包。
 PLUGINS="
@@ -228,6 +215,7 @@ luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|luci-app-wa
 luci-app-taskplan|https://github.com/sirpdboy/luci-app-taskplan|main|luci-app-taskplan
 luci-app-easytier|https://github.com/EasyTier/luci-app-easytier|main|luci-app-easytier
 luci-app-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki|main|luci-app-nikki
+luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|luci-app-ddns-go
 "
 
 case "$MODE" in
