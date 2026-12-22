@@ -4,35 +4,33 @@
 #
 FEEDS_CONF="feeds.conf.default"
 
-# ===== 自定义 feed 清单（name|url;branch）=====
-# 每行一个，name 唯一；url 后可跟 ;branch，省略则用默认分支
+# ===== 自定义 feed 清单（type|name|url）=====
+# type 支持 src-git / src-git-full / src-link；name 唯一；url 后可跟 ;branch
 CUSTOM_FEEDS=(
-  "passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
-  "passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
-  "my_custom_feed|https://github.com/xxx/yyy.git;main"
+  "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
+  "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
 )
 
 # ===== 统一注入逻辑 =====
 add_feed() {
-  local name="$1" url="$2"
-  # 幂等：已存在同名 feed 就跳过
-  if grep -qE "^src-git[[:space:]]+${name}[[:space:]]" "$FEEDS_CONF" 2>/dev/null; then
+  local type="$1" name="$2" url="$3"
+  # 幂等：按 name 匹配任意 feed 类型，避免重复注入
+  if grep -qE "^src-(git|git-full|link)[[:space:]]+${name}([[:space:]]|$)" "$FEEDS_CONF" 2>/dev/null; then
     echo "feed 已存在，跳过: $name"
     return 0
   fi
-  # 可选：也支持 src-git-full / src-link，这里统一用 src-git
-  echo "src-git ${name} ${url}" >> "$FEEDS_CONF"
+  echo "${type} ${name} ${url}" >> "$FEEDS_CONF"
   echo "已添加 feed: ${name} -> ${url}"
 }
 
 for entry in "${CUSTOM_FEEDS[@]}"; do
-  IFS='|' read -r name url <<< "$entry"
-  [ -n "$name" ] && [ -n "$url" ] || { echo "::error::feed 清单格式错误: $entry"; exit 1; }
-  add_feed "$name" "$url"
+  IFS='|' read -r type name url <<< "$entry"
+  if [ -z "$type" ] || [ -z "$name" ] || [ -z "$url" ]; then
+    echo "::error::feed 清单格式错误: $entry"
+    exit 1
+  fi
+  add_feed "$type" "$name" "$url"
 done
-
-
-
 
 
 # ================================================================
