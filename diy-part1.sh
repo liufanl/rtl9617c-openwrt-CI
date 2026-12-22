@@ -33,7 +33,8 @@ FEEDS_CONF="feeds.conf.default"
 
 # ===== 自定义 feed 清单（type|name|url）=====
 # type 支持 src-git / src-git-full / src-link；name 唯一；url 后可跟 ;branch
-#可以用#注释掉
+#可以用#注释掉，# 在行首（前面只有空白）：到行尾都是注释，整行忽略。
+#                在元素后面（行尾注释）：从 # 到行尾是注释，前面的元素正常入数组。
 CUSTOM_FEEDS=(
   "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
   "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
