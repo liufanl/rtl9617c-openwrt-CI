@@ -27,7 +27,7 @@ on:
       all_devices:
         description: "☑ 编译全部机型（勾选后忽略下方单机型选择；默认勾选）"
         required: false
-        default: true
+        default: false
         type: boolean
       dev_tyfza1:
         description: "☑ TYFZA1-2.5G"
@@ -67,7 +67,7 @@ on:
       dev_tyfza1_4ge:
         description: "☑ TYFZA1-4GE"
         required: false
-        default: false
+        default: true
         type: boolean
       dev_tyfza1_2p5g_asic:
         description: "☑ TYFZA1-2.5G-ASIC"
