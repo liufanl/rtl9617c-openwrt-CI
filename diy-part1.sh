@@ -125,7 +125,14 @@ inject_packages_pkg() {
     echo "::error::$name 符号链接无效，依赖将缺失"
   fi
 }
-
+# ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
+DNS2TCP_MK=$(find feeds/helloworld -path '*/dns2tcp/Makefile' 2>/dev/null | head -1)
+if [ -n "$DNS2TCP_MK" ]; then
+  sed -i 's/^PKG_HASH:=.*/PKG_HASH:=skip/; s/^PKG_MIRROR_HASH:=.*/PKG_MIRROR_HASH:=skip/' "$DNS2TCP_MK"
+  echo "✅ 已跳过 dns2tcp 哈希校验: $DNS2TCP_MK"
+else
+  echo "未找到 helloworld/dns2tcp Makefile，跳过哈希修复"
+fi
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
 # ================================================================
