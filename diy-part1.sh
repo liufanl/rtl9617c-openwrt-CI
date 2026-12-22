@@ -33,9 +33,12 @@ FEEDS_CONF="feeds.conf.default"
 
 # ===== 自定义 feed 清单（type|name|url）=====
 # type 支持 src-git / src-git-full / src-link；name 唯一；url 后可跟 ;branch
+#可以用#注释掉
 CUSTOM_FEEDS=(
   "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
   "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
+  "src-git|helloworld|https://github.com/fw876/helloworld.git;main"
+  "src-git|gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git;main"
 )
 
 add_feed() {
