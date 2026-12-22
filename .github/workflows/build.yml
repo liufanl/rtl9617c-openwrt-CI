@@ -87,7 +87,7 @@ on:
       plugins:
         description: "插件档位：none=仅始终层(含xxstyle主题)；common=+upnp/kms/samba/ttyd/wol/lumen/lucky；all=全部插件"
         required: false
-        default: none
+        default: all
         type: choice
         options:
           - none
