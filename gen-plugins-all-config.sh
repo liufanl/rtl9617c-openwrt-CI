@@ -2,7 +2,7 @@
 # 生成 configs/plugins-all.config
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$ROOT/configs/plugins-all.config"
 
 # ===== all 层插件清单（每行一个 CONFIG_PACKAGE_xxx=y 的包名）=====
