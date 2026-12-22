@@ -33,8 +33,8 @@ FEEDS_CONF="feeds.conf.default"
 
 # ===== 自定义 feed 清单（type|name|url）=====
 # type 支持 src-git / src-git-full / src-link；name 唯一；url 后可跟 ;branch
-#可以用#注释掉，# 在行首（前面只有空白）：到行尾都是注释，整行忽略。
-#                在元素后面（行尾注释）：从 # 到行尾是注释，前面的元素正常入数组。
+# 可以用 # 注释掉：# 在行首（前面只有空白）时整行忽略；
+#                   行尾注释从 # 到行尾忽略，前面的元素正常入数组。
 CUSTOM_FEEDS=(
   "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
   "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
@@ -228,25 +228,34 @@ case "$MODE" in
 esac
 
 # ---- 4.4 插件清单：名称|仓库|分支|子目录（可空）----
-PLUGINS="
-luci-app-openclash|https://github.com/vernesong/OpenClash|master|luci-app-openclash
-luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns|v5|luci-app-mosdns
-luci-app-smartdns|https://github.com/pymumu/luci-app-smartdns|master|
-luci-app-tailscale|https://github.com/asvow/luci-app-tailscale|main|
-luci-app-openlist2|https://github.com/sbwml/luci-app-openlist2|main|luci-app-openlist2
-luci-app-lucky|https://github.com/sirpdboy/luci-app-lucky|main|luci-app-lucky
-luci-app-owq-wol|https://github.com/isalikai/luci-app-owq-wol|main|
-luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|luci-app-watchdog
-luci-app-taskplan|https://github.com/sirpdboy/luci-app-taskplan|main|luci-app-taskplan
-luci-app-easytier|https://github.com/EasyTier/luci-app-easytier|main|luci-app-easytier
-luci-app-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki|main|luci-app-nikki
-luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|luci-app-ddns-go
-"
+# 数组元素，可用 # 注释掉单条
+PLUGINS=(
+  # 代理类
+  "luci-app-openclash|https://github.com/vernesong/OpenClash|master|luci-app-openclash"
+  "luci-app-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki|main|luci-app-nikki"
+  "luci-app-easytier|https://github.com/EasyTier/luci-app-easytier|main|luci-app-easytier"
+  # 其他
+  "luci-app-mosdns|https://github.com/sbwml/luci-app-mosdns|v5|luci-app-mosdns"
+  "luci-app-smartdns|https://github.com/pymumu/luci-app-smartdns|master|"
+  "luci-app-tailscale|https://github.com/asvow/luci-app-tailscale|main|"
+  "luci-app-openlist2|https://github.com/sbwml/luci-app-openlist2|main|luci-app-openlist2"
+  "luci-app-lucky|https://github.com/sirpdboy/luci-app-lucky|main|luci-app-lucky"
+  "luci-app-owq-wol|https://github.com/isalikai/luci-app-owq-wol|main|"
+  "luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|luci-app-watchdog"
+  "luci-app-taskplan|https://github.com/sirpdboy/luci-app-taskplan|main|luci-app-taskplan"
+  "luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|luci-app-ddns-go"
+)
 
 case "$MODE" in
   common) ENABLED="luci-app-lucky" ;;
-  all)    ENABLED=$(printf '%s\n' "$PLUGINS" | cut -d'|' -f1 | tr '\n' ' ') ;;
-  *)      ENABLED="$MODE" ;;
+  all)
+    ENABLED=""
+    for entry in "${PLUGINS[@]}"; do
+      IFS='|' read -r name _ <<< "$entry"
+      ENABLED="$ENABLED $name"
+    done
+    ;;
+  *) ENABLED="$MODE" ;;   # 自定义包名模式
 esac
 
 add_plugin() {
@@ -275,22 +284,23 @@ add_plugin() {
   inject_luci_pkg "$src" "$name"
 }
 
-while IFS='|' read -r name url br sub; do
+for entry in "${PLUGINS[@]}"; do
+  IFS='|' read -r name url br sub <<< "$entry"
   [ -z "$name" ] && continue
   case " $ENABLED " in
     *" $name "*) add_plugin "$name" "$url" "$br" "$sub" ;;
   esac
-done <<EOF
-$PLUGINS
-EOF
+done
 
 # ---- 4.5 monorepo 后端依赖（packages feed，表驱动）----
-BACKENDS="
-luci-app-lucky|https://github.com/sirpdboy/luci-app-lucky|main|lucky:net
-luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|watchdog:net
-luci-app-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki|main|nikki:net mihomo-meta:net
-luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|ddns-go:net
-"
+# 前端包名|后端仓库|分支|"包名:feed子目录 包名:子目录 ..."
+# 数组元素，可用 # 注释掉单条
+BACKENDS=(
+  "luci-app-lucky|https://github.com/sirpdboy/luci-app-lucky|main|lucky:net"
+  "luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|watchdog:net"
+  "luci-app-nikki|https://github.com/nikkinikki-org/OpenWrt-nikki|main|nikki:net mihomo-meta:net"
+  "luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|ddns-go:net"
+)
 
 inject_backends() {
   local front="$1" url="$2" br="$3" list="$4"
@@ -332,15 +342,14 @@ inject_backends() {
 }
 
 inject_all_backends() {
-  local front url br list
-  while IFS='|' read -r front url br list; do
+  local entry front url br list
+  for entry in "${BACKENDS[@]}"; do
+    IFS='|' read -r front url br list <<< "$entry"
     [ -z "$front" ] && continue
     case " $ENABLED " in
       *" $front "*) inject_backends "$front" "$url" "$br" "$list" ;;
     esac
-  done <<EOF
-$BACKENDS
-EOF
+  done
 }
 
 inject_all_backends
