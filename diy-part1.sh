@@ -1,6 +1,42 @@
 #!/bin/bash
+#diy-part1.sh —— 源码准备阶段：打补丁 + 注入外部包,srt-git方式注入feeds.conf.defaul，仓库符合openwrt feed规范
+#
+#
+FEEDS_CONF="feeds.conf.default"
+
+# ===== 自定义 feed 清单（name|url;branch）=====
+# 每行一个，name 唯一；url 后可跟 ;branch，省略则用默认分支
+CUSTOM_FEEDS=(
+  "passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
+  "passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
+  "my_custom_feed|https://github.com/xxx/yyy.git;main"
+)
+
+# ===== 统一注入逻辑 =====
+add_feed() {
+  local name="$1" url="$2"
+  # 幂等：已存在同名 feed 就跳过
+  if grep -qE "^src-git[[:space:]]+${name}[[:space:]]" "$FEEDS_CONF" 2>/dev/null; then
+    echo "feed 已存在，跳过: $name"
+    return 0
+  fi
+  # 可选：也支持 src-git-full / src-link，这里统一用 src-git
+  echo "src-git ${name} ${url}" >> "$FEEDS_CONF"
+  echo "已添加 feed: ${name} -> ${url}"
+}
+
+for entry in "${CUSTOM_FEEDS[@]}"; do
+  IFS='|' read -r name url <<< "$entry"
+  [ -n "$name" ] && [ -n "$url" ] || { echo "::error::feed 清单格式错误: $entry"; exit 1; }
+  add_feed "$name" "$url"
+done
+
+
+
+
+
 # ================================================================
-# diy-part1.sh —— 源码准备阶段：打补丁 + 注入外部包
+# diy-part1.sh —— 源码准备阶段：打补丁 + 注入外部包，单个地址注入方式，适合仓库不符合openwrt feed规范。
 #
 # 运行时机：feeds install 之后、defconfig 之前；工作目录 = 源码根目录。
 # 由 workflow 的 plugins 输入注入 DIY_PLUGINS，共四种取值：
