@@ -433,7 +433,9 @@ jobs:
             echo "上游已自带 llvm.download-ci-llvm=false，无需补丁"
           fi
 
-
+          #生成all层需要添加的包的config文件
+      - name: Generate plugins-all.config
+        run: bash "$GITHUB_WORKSPACE/gen-plugins-all-config.sh"
           
       - name: Load configuration
         env:
