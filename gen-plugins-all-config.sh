@@ -14,21 +14,27 @@ OUT="$ROOT/configs/plugins-all.config"
 #   - 后端显式勾选（可选，依赖前端 DEPENDS 自动展开时可省略）
 ALL_PKGS=(
   # 代理类
-  luci-app-passwall2
-  luci-app-nikki
+  #luci-app-passwall2
+  #luci-app-nikki  
+  #luci-app-easytier
   luci-app-openclash
-  luci-app-easytier
+  luci-app-ssr-plus
+  "shadowsocks-rust-sslocal"
+  kcptun-client
   # 其他
-  luci-app-ddns-go
-  luci-app-pbr
-  luci-app-mosdns
-  luci-app-smartdns
-  luci-app-tailscale
-  luci-app-openlist2
+  #luci-app-ddns-go
+  #luci-app-pbr
+  #luci-app-mosdns
+  #luci-app-smartdns
+  #luci-app-tailscale
+  #luci-app-openlist2
   luci-app-owq-wol
   luci-app-watchdog
   watchdog
   luci-app-taskplan
+  "luci-app-ddns"
+  "luci-app-gecoosac"
+  "luci-app-adguardhome"
 )
 
 {
