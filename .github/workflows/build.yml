@@ -391,16 +391,16 @@ jobs:
           echo "ccache 缓存来源: ${{ steps.cc-restore.outputs.cache-matched-key }}"
           bash "$GITHUB_WORKSPACE/scripts/cache-stamps.sh" prepare "$CACHE_ROOT"
 
+      - name: Pull optional plugins (diy-part1.sh)
+        env:
+          DIY_PLUGINS: ${{ inputs.plugins || 'none' }}
+        run: |
+          cd "$CACHE_ROOT"
+          bash "$GITHUB_WORKSPACE/diy-part1.sh"
+          
       - name: Update & install feeds
         run: |
           cd "$CACHE_ROOT"
-          # passwall2 及其核心（xray-core / sing-box / geoview 等）由独立 feed 提供
-          cat > feeds.tmp <<'EOF'
-          src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main
-          src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main
-          EOF
-          cat feeds.conf.default >> feeds.tmp
-          mv feeds.tmp feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
@@ -428,13 +428,8 @@ jobs:
             echo "上游已自带 llvm.download-ci-llvm=false，无需补丁"
           fi
 
-      - name: Pull optional plugins (diy-part1.sh)
-        env:
-          DIY_PLUGINS: ${{ inputs.plugins || 'none' }}
-        run: |
-          cd "$CACHE_ROOT"
-          bash "$GITHUB_WORKSPACE/diy-part1.sh"
 
+          
       - name: Load configuration
         env:
           PROFILE: ${{ matrix.profile }}
