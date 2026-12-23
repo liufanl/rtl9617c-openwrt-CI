@@ -133,6 +133,18 @@ if [ -n "$DNS2TCP_MK" ]; then
 else
   echo "未找到 helloworld/dns2tcp Makefile，跳过哈希修复"
 fi
+# ---- 1.6 修复 helloworld/lua-neturl 的 APK 版本格式 ----
+LUA_NETURL_MK=$(find feeds/helloworld -path '*/lua-neturl/Makefile' 2>/dev/null | head -1)
+if [ -n "$LUA_NETURL_MK" ]; then
+  # 把 PKG_VERSION:=1.1-1 改成 PKG_VERSION:=1.1（去掉 -1 后缀）
+  sed -i 's/^PKG_VERSION:=\([0-9.]*\)-[0-9]*$/PKG_VERSION:=\1/' "$LUA_NETURL_MK"
+  echo "✅ 已修复 lua-neturl APK 版本格式: $LUA_NETURL_MK"
+  grep '^PKG_VERSION' "$LUA_NETURL_MK"
+else
+  echo "未找到 helloworld/lua-neturl Makefile，跳过版本修复"
+fi
+
+
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
 # ================================================================
