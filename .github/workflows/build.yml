@@ -517,6 +517,33 @@ jobs:
           done
           find dl -size -1024c -type f -delete 2>/dev/null || true
           echo "dl 文件数: $(ls -1 dl 2>/dev/null | wc -l)"
+          
+      - name: Pre-fetch shadowsocks-rust cargo deps
+        if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
+        run: |
+          cd "$CACHE_ROOT"
+          TARBALL=$(ls dl/shadowsocks-rust-*.tar.* 2>/dev/null | head -1)
+          if [ -n "$TARBALL" ]; then
+            TMPDIR=$(mktemp -d)
+            tar -xf "$TARBALL" -C "$TMPDIR"
+            SRCDIR=$(find "$TMPDIR" -maxdepth 2 -name Cargo.toml -exec dirname {} \; | head -1)
+            if [ -n "$SRCDIR" ] && [ -f "$SRCDIR/Cargo.lock" ]; then
+              echo "从 $SRCDIR 拉取 Cargo 依赖..."
+              (cd "$SRCDIR" && CARGO_HOME="$CACHE_ROOT/staging_dir/hostpkg/cargo" \
+                "$CACHE_ROOT/staging_dir/host/bin/cargo" fetch --locked) || true
+            fi
+            rm -rf "$TMPDIR"
+          fi
+
+          # 验证 aes crate 是否已进缓存
+          if [ -d "$CACHE_ROOT/staging_dir/hostpkg/cargo/registry/cache" ]; then
+            AES_FOUND=$(find "$CACHE_ROOT/staging_dir/hostpkg/cargo/registry/cache" -name 'aes-*.crate' | head -1)
+            if [ -n "$AES_FOUND" ]; then
+              echo "✅ aes crate 已缓存: $AES_FOUND"
+            else
+              echo "::warning::aes crate 未找到，编译可能仍失败"
+            fi
+          fi
 
       - name: Save dl cache
         if: ${{ steps.dl-restore.outputs.cache-hit != 'true' }}
