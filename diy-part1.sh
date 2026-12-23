@@ -146,17 +146,6 @@ inject_packages_pkg() {
 #   echo "未找到 helloworld/lua-neturl Makefile，跳过版本修复"
 # fi
 
-# ---- 1.7 修复 shadowsocks-rust 缺少 vendor 机制 ----
-SS_RUST_MK=$(find feeds/passwall_packages -path '*/shadowsocks-rust/Makefile' 2>/dev/null | head -1)
-if [ -n "$SS_RUST_MK" ]; then
-  sed -i 's|^PKG_SOURCE:=.*|PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-vendor.tar.zst|' "$SS_RUST_MK"
-  sed -i 's|^PKG_SOURCE_URL:=.*|PKG_SOURCE_URL:=@OPENWRT|' "$SS_RUST_MK"
-  sed -i '/^PKG_SOURCE_URL:=@OPENWRT/a PKG_SOURCE_PROTO:=cargo-vendor-github\nPKG_VENDOR_REPO:=shadowsocks/shadowsocks-rust\nPKG_VENDOR_TAG:=v$(PKG_VERSION)\nPKG_VENDOR_HASH:=skip' "$SS_RUST_MK"
-  # PKG_HASH 用合法的 SHA256 占位，避免 download.pl 报 "Cannot find appropriate hash command"
-  sed -i 's|^PKG_HASH:=.*|PKG_HASH:=0000000000000000000000000000000000000000000000000000000000000000|' "$SS_RUST_MK"
-  echo "✅ shadowsocks-rust 已切换为 vendor 模式"
-fi
-
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
 # ================================================================
