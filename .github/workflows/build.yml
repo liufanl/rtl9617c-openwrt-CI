@@ -506,7 +506,16 @@ jobs:
           path: |
             ${{ env.CACHE_ROOT }}/staging_dir/host*
             ${{ env.CACHE_ROOT }}/staging_dir/tool*
-
+            
+      - name: Clean stale shadowsocks-rust vendor cache
+        if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
+        run: |
+            cd "$CACHE_ROOT"
+            rm -f dl/shadowsocks-rust-*-vendor.tar.* \
+                  dl/shadowsocks-rust-*.tar.* \
+                  dl/shadowsocks-rust-*.crate 2>/dev/null || true
+            echo "已清理 shadowsocks-rust 旧缓存"
+            
       - name: Download packages
         if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
         run: |
