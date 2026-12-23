@@ -38,7 +38,7 @@ FEEDS_CONF="feeds.conf.default"
 CUSTOM_FEEDS=(
   "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
   "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
-  "src-git|helloworld|https://github.com/fw876/helloworld.git;main"
+  "src-git|helloworld|https://github.com/fw876/helloworld.git"
   "src-git|gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git;main"
 )
 
