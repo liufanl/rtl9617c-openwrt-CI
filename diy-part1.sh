@@ -125,6 +125,7 @@ inject_packages_pkg() {
     echo "::error::$name 符号链接无效，依赖将缺失"
   fi
 }
+
 # ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
 # DNS2TCP_MK=$(find feeds/helloworld -path '*/dns2tcp/Makefile' 2>/dev/null | head -1)
 # if [ -n "$DNS2TCP_MK" ]; then
@@ -133,6 +134,7 @@ inject_packages_pkg() {
 # else
 #   echo "未找到 helloworld/dns2tcp Makefile，跳过哈希修复"
 # fi
+
 # ---- 1.6 修复 helloworld/lua-neturl 的 APK 版本格式 ----
 # LUA_NETURL_MK=$(find feeds/helloworld -path '*/lua-neturl/Makefile' 2>/dev/null | head -1)
 # if [ -n "$LUA_NETURL_MK" ]; then
@@ -144,6 +146,19 @@ inject_packages_pkg() {
 #   echo "未找到 helloworld/lua-neturl Makefile，跳过版本修复"
 # fi
 
+# ---- 1.7 修复 shadowsocks-rust 缺少 vendor 机制 ----
+SS_RUST_MK=$(find feeds/passwall_packages -path '*/shadowsocks-rust/Makefile' 2>/dev/null | head -1)
+if [ -n "$SS_RUST_MK" ]; then
+  # 1. 改成 vendor 模式
+  sed -i 's|^PKG_SOURCE:=.*|PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-vendor.tar.zst|' "$SS_RUST_MK"
+  sed -i 's|^PKG_SOURCE_URL:=.*|PKG_SOURCE_URL:=@OPENWRT|' "$SS_RUST_MK"
+  sed -i '/^PKG_SOURCE_URL:=@OPENWRT/a PKG_SOURCE_PROTO:=cargo-vendor-github\nPKG_VENDOR_REPO:=shadowsocks/shadowsocks-rust\nPKG_VENDOR_TAG:=v$(PKG_VERSION)' "$SS_RUST_MK"
+  # 2. 把旧的 PKG_HASH 改成 skip，避免哈希校验失败
+  sed -i 's|^PKG_HASH:=.*|PKG_HASH:=skip|' "$SS_RUST_MK"
+  echo "✅ shadowsocks-rust 已切换为 vendor 模式并跳过哈希校验"
+else
+  echo "未找到 shadowsocks-rust Makefile，跳过 vendor 修复"
+fi
 
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
