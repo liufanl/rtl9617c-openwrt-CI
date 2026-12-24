@@ -156,6 +156,20 @@ else
   echo "未找到 helloworld/shadowsocks-rust Makefile，跳过静态链接修复"
 fi
 
+# ---- 1.8 注入 3proxy（上游 scripts/openwrt/ 自带 OpenWrt 包定义）----
+if [ ! -d "package/3proxy" ]; then
+  TP_TMP="$(mktemp -d)/3proxy"
+  if clone "https://github.com/3proxy/3proxy.git" "$TP_TMP" "master" && [ -d "$TP_TMP/scripts/openwrt" ]; then
+    mkdir -p package/3proxy
+    cp -r "$TP_TMP/scripts/openwrt/." package/3proxy/
+    echo "✅ 已从 3proxy 上游 scripts/openwrt/ 注入 OpenWrt 包定义"
+  else
+    echo "::warning::3proxy 上游拉取失败或 scripts/openwrt/ 不存在，跳过注入"
+  fi
+  rm -rf "$TP_TMP"
+else
+  echo "3proxy 已存在，跳过注入"
+fi
 
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
