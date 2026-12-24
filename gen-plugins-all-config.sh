@@ -19,7 +19,6 @@ ALL_PKGS=(
   # "luci-app-easytier"
   "luci-app-openclash"
   "luci-app-ssr-plus"
-  "libstd-rust"
   "shadowsocks-rust-sslocal"
   "kcptun-client"
   # 其他
