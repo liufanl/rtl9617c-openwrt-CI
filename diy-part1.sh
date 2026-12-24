@@ -129,6 +129,13 @@ inject_packages_pkg() {
   fi
 }
 
+# ---- 1.4 禁用 qos v1 + 打断 FTTR 递归依赖（新增）----
+QOS_V1_MK=$(find feeds/rtl9617c -path '*luci-app-rtl9617c-qos/Makefile' 2>/dev/null | head -1)
+if [ -n "$QOS_V1_MK" ]; then
+  mv "$QOS_V1_MK" "${QOS_V1_MK}.disabled"
+  echo "✅ 已禁用 qos v1 Makefile: $QOS_V1_MK"
+fi
+
 # ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
 # DNS2TCP_MK=$(find feeds/helloworld -path '*/dns2tcp/Makefile' 2>/dev/null | head -1)
 # if [ -n "$DNS2TCP_MK" ]; then
