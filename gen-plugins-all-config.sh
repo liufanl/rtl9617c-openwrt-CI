@@ -19,6 +19,7 @@ ALL_PKGS=(
   # "luci-app-easytier"
   "luci-app-openclash"
   "luci-app-ssr-plus"
+  "3proxy"
   "shadowsocks-rust-sslocal"
   "kcptun-client"
   # 其他
