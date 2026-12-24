@@ -146,6 +146,17 @@ inject_packages_pkg() {
 #   echo "未找到 helloworld/lua-neturl Makefile，跳过版本修复"
 # fi
 
+# ---- 1.7 修复 helloworld/shadowsocks-rust 静态 libstd（绕过 libstd-rust 依赖）----
+SS_RUST_MK=$(find feeds/helloworld -path '*/shadowsocks-rust/Makefile' 2>/dev/null | head -1)
+if [ -n "$SS_RUST_MK" ]; then
+  # 在 include package.mk 之前插入 RUST_PREFER_DYNAMIC:=0
+  sed -i '/^include \$(INCLUDE_DIR)\/package.mk/i RUST_PREFER_DYNAMIC:=0' "$SS_RUST_MK"
+  echo "✅ 已为 helloworld/shadowsocks-rust 启用静态 libstd 链接: $SS_RUST_MK"
+else
+  echo "未找到 helloworld/shadowsocks-rust Makefile，跳过静态链接修复"
+fi
+
+
 # ================================================================
 # 第二部分：始终层（与 MODE 无关，三档都执行）
 # ================================================================
