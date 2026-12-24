@@ -135,6 +135,12 @@ if [ -n "$QOS_V1_MK" ]; then
   mv "$QOS_V1_MK" "${QOS_V1_MK}.disabled"
   echo "✅ 已禁用 qos v1 Makefile: $QOS_V1_MK"
 fi
+# 禁用 openwrt-fttr，避免 FTTR_PLATFORM choice 递归依赖
+FTTR_MK=$(find feeds package -path '*openwrt-fttr/Makefile' 2>/dev/null | head -1)
+if [ -n "$FTTR_MK" ]; then
+  mv "$FTTR_MK" "${FTTR_MK}.disabled"
+  echo "✅ 已禁用 openwrt-fttr Makefile: $FTTR_MK"
+fi
 
 # ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
 # DNS2TCP_MK=$(find feeds/helloworld -path '*/dns2tcp/Makefile' 2>/dev/null | head -1)
