@@ -29,7 +29,7 @@ ALL_PKGS=(
   # "luci-app-smartdns"
   # "luci-app-tailscale"
   # "luci-app-openlist2"
-  "luci-app-owq-wol"
+  #"luci-app-owq-wol"
   "luci-app-watchdog"
   "watchdog"
   "luci-app-taskplan"
