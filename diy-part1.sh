@@ -62,6 +62,9 @@ for entry in "${CUSTOM_FEEDS[@]}"; do
   add_feed "$type" "$name" "$url"
 done
 
+# 删除自带源里的 video feed，防止 Qt5 递归依赖报错
+sed -i '/src-git video/d' "$FEEDS_CONF"
+
 if [ "$FEEDS_ONLY" -eq 1 ]; then
   echo "feeds-only 模式完成"
   exit 0
