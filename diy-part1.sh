@@ -129,17 +129,22 @@ inject_packages_pkg() {
   fi
 }
 
-# ---- 1.4 禁用 qos v1 + 打断 FTTR 递归依赖（新增）----
+# ---- 1.4 禁用 qos v1 + 打断 FTTR 递归依赖 ----
 QOS_V1_MK=$(find feeds/rtl9617c -path '*luci-app-rtl9617c-qos/Makefile' 2>/dev/null | head -1)
 if [ -n "$QOS_V1_MK" ]; then
   mv "$QOS_V1_MK" "${QOS_V1_MK}.disabled"
   echo "✅ 已禁用 qos v1 Makefile: $QOS_V1_MK"
 fi
-# 禁用 openwrt-fttr，避免 FTTR_PLATFORM choice 递归依赖
-FTTR_MK=$(find feeds package -path '*openwrt-fttr/Makefile' 2>/dev/null | head -1)
-if [ -n "$FTTR_MK" ]; then
-  mv "$FTTR_MK" "${FTTR_MK}.disabled"
-  echo "✅ 已禁用 openwrt-fttr Makefile: $FTTR_MK"
+
+# 按包定义符号定位 openwrt-fttr 的 Makefile
+FTTR_MKS=$(grep -rl 'define Package/openwrt-fttr' feeds package 2>/dev/null)
+if [ -n "$FTTR_MKS" ]; then
+  for mk in $FTTR_MKS; do
+    mv "$mk" "${mk}.disabled"
+    echo "✅ 已禁用 openwrt-fttr Makefile: $mk"
+  done
+else
+  echo "::warning::未找到 define Package/openwrt-fttr 的 Makefile"
 fi
 
 # ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
