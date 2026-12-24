@@ -451,6 +451,26 @@ jobs:
           cd "$CACHE_ROOT"
           bash "$GITHUB_WORKSPACE/diy-part2.sh"
 
+          
+      - name: Debug target config
+        run: |
+          cd "$CACHE_ROOT"
+          echo "=== 1. target/linux 目录 ==="
+          ls target/linux/ | head -30
+          echo "=== 2. target/linux/rtl9617c 存在? ==="
+          ls -la target/linux/rtl9617c/ 2>&1 | head -20
+          echo "=== 3. .config 里 TARGET 行（defconfig 前）==="
+          grep '^CONFIG_TARGET' .config | head -30
+          echo "=== 4. tmp/.config-target.in 里 rtl9617c ==="
+          grep -i 'rtl9617c' tmp/.config-target.in 2>/dev/null | head -20 || echo "NOT FOUND"
+          echo "=== 5. 手动跑 defconfig 看输出 ==="
+          make defconfig V=s 2>&1 | tee /tmp/defconfig.log | tail -40
+          echo "=== 6. defconfig 后 .config TARGET 行 ==="
+          grep '^CONFIG_TARGET' .config | head -30
+          echo "=== 7. defconfig 输出里 rtl9617c 相关 ==="
+          grep -i 'rtl9617c' /tmp/defconfig.log | head -30 || echo "无 rtl9617c 日志"
+
+          
       - name: Validate configuration
         run: |
           cd "$CACHE_ROOT"
