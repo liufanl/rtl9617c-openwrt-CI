@@ -636,7 +636,7 @@ jobs:
           fi
 
           # 必须真正产出 sysupgrade.itb 才算成功；仅有 buildinfo 文件是编译失败
-          FIRMWARE_DIR=bin/targets/rtl9617c/generic
+          FIRMWARE_DIR=bin/targets/taurus/generic
           ITB_COUNT=$(find "$FIRMWARE_DIR" -maxdepth 1 -name '*.itb' -type f 2>/dev/null | wc -l)
           if [ "$ITB_COUNT" -lt 1 ]; then
             echo "::group::失败定位"
@@ -675,7 +675,7 @@ jobs:
         id: organize
         if: ${{ steps.compile.outputs.status == 'success' }}
         run: |
-          cd "$CACHE_ROOT/bin/targets/rtl9617c/generic"
+          cd "$CACHE_ROOT/bin/targets/taurus/generic"
           rm -rf packages
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"
