@@ -400,15 +400,8 @@ jobs:
         run: |
           cd "$CACHE_ROOT"
           ./scripts/feeds update -a
-          ./scripts/feeds install -a
-          
-      - name: Verify helloworld packages
-        run: |
-          cd "$CACHE_ROOT"
-          ls -la feeds/helloworld/ | grep -i 3proxy || echo "feeds/helloworld 里没有 3proxy"
-          ls -la package/feeds/helloworld/ | grep -i 3proxy || echo "package/feeds/helloworld 里没有 3proxy"
-          grep -E '^PKG_NAME|define Package/' feeds/helloworld/3proxy/Makefile 2>/dev/null || echo "3proxy Makefile 不存在"
-          
+          ./scripts/feeds install -a        
+
       - name: Pull optional plugins (diy-part1.sh)
         env:
           DIY_PLUGINS: ${{ inputs.plugins || 'none' }}
