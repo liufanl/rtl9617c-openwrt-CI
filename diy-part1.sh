@@ -36,7 +36,7 @@ FEEDS_CONF="feeds.conf.default"
 # 可以用 # 注释掉：# 在行首（前面只有空白）时整行忽略；
 #                   行尾注释从 # 到行尾忽略，前面的元素正常入数组。
 CUSTOM_FEEDS=(
-  "src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
+  #"src-git|passwall_packages|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
   "src-git|passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main"
   "src-git|helloworld|https://github.com/fw876/helloworld.git;dev"
   "src-git|gecoosac|https://github.com/laipeng668/luci-app-gecoosac.git;main"
