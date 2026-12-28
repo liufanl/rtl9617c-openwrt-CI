@@ -104,7 +104,7 @@ on:
       max_parallel:
         description: "并行机型任务数（同时编译几个机型；数值越大越占资源，定时触发默认 3）"
         required: false
-        default: "3"
+        default: "1"
         type: choice
         options:
           - "1"
