@@ -5,6 +5,8 @@ set -euo pipefail
 SRC="${1:-$(pwd)}"
 cd "$SRC"
 
+rm -f tmp/.config-target.in tmp/.config-package.in tmp/.config-feeds.in
+
 make defconfig
 
 grep -q '^CONFIG_TARGET_taurus=y' .config || {

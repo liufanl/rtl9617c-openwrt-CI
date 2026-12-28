@@ -27,7 +27,7 @@ on:
       all_devices:
         description: "☑ 编译全部机型（勾选后忽略下方单机型选择；默认勾选）"
         required: false
-        default: true
+        default: false
         type: boolean
       dev_tyfza1:
         description: "☑ TYFZA1-2.5G"
@@ -77,7 +77,7 @@ on:
       dev_tyfza1_4ge_asic:
         description: "☑ TYFZA1-4GE-ASIC"
         required: false
-        default: false
+        default: true
         type: boolean
       upstream_ref:
         description: "上游分支/标签（auto=按源码自动选择）"
@@ -87,7 +87,7 @@ on:
       plugins:
         description: "插件档位：none=仅始终层(含xxstyle主题)；common=+upnp/kms/samba/ttyd/wol/lumen/lucky；all=全部插件"
         required: false
-        default: none
+        default: all
         type: choice
         options:
           - none
@@ -138,8 +138,8 @@ on:
         options:
           - "true"
           - "false"
-  schedule:
-    - cron: "0 18 * * 0"
+  #schedule:
+  #  - cron: "0 18 * * 0"
 
 permissions:
   contents: write
@@ -406,18 +406,23 @@ jobs:
           echo "ccache 缓存来源: ${{ steps.cc-restore.outputs.cache-matched-key }}"
           bash "$GITHUB_WORKSPACE/scripts/cache-stamps.sh" prepare "$CACHE_ROOT"
 
+      - name: Inject feeds (diy-part1.sh --feeds-only)
+        run: |
+          cd "$CACHE_ROOT"
+          bash "$GITHUB_WORKSPACE/diy-part1.sh" --feeds-only
+
       - name: Update & install feeds
         run: |
           cd "$CACHE_ROOT"
-          # passwall2 及其核心（xray-core / sing-box / geoview 等）由独立 feed 提供
-          cat > feeds.tmp <<'EOF'
-          src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main
-          src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main
-          EOF
-          cat feeds.conf.default >> feeds.tmp
-          mv feeds.tmp feeds.conf.default
           ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          ./scripts/feeds install -a        
+
+      - name: Pull optional plugins (diy-part1.sh)
+        env:
+          DIY_PLUGINS: ${{ inputs.plugins || 'none' }}
+        run: |
+          cd "$CACHE_ROOT"
+          bash "$GITHUB_WORKSPACE/diy-part1.sh"
 
       # 兜底：旧 packages 把 rust 的 llvm.download-ci-llvm 设为 true，bootstrap
       # 会去拉已删除的预编译 LLVM（404）。两套上游当前锁定的 packages 已自带
@@ -443,13 +448,10 @@ jobs:
             echo "上游已自带 llvm.download-ci-llvm=false，无需补丁"
           fi
 
-      - name: Pull optional plugins (diy-part1.sh)
-        env:
-          DIY_PLUGINS: ${{ inputs.plugins || 'none' }}
-        run: |
-          cd "$CACHE_ROOT"
-          bash "$GITHUB_WORKSPACE/diy-part1.sh"
-
+          #生成all层需要添加的包的config文件
+      - name: Generate plugins-all.config
+        run: bash "$GITHUB_WORKSPACE/gen-plugins-all-config.sh"
+          
       - name: Load configuration
         env:
           PROFILE: ${{ matrix.profile }}
@@ -464,6 +466,26 @@ jobs:
           cd "$CACHE_ROOT"
           bash "$GITHUB_WORKSPACE/diy-part2.sh"
 
+          
+      - name: Debug target config
+        run: |
+          cd "$CACHE_ROOT"
+          echo "=== 1. target/linux 目录 ==="
+          ls target/linux/ | head -30
+          echo "=== 2. target/linux/rtl9617c 存在? ==="
+          ls -la target/linux/rtl9617c/ 2>&1 | head -20
+          echo "=== 3. .config 里 TARGET 行（defconfig 前）==="
+          grep '^CONFIG_TARGET' .config | head -30
+          echo "=== 4. tmp/.config-target.in 里 rtl9617c ==="
+          grep -i 'rtl9617c' tmp/.config-target.in 2>/dev/null | head -20 || echo "NOT FOUND"
+          echo "=== 5. 手动跑 defconfig 看输出 ==="
+          make defconfig V=s 2>&1 | tee /tmp/defconfig.log | tail -40
+          echo "=== 6. defconfig 后 .config TARGET 行 ==="
+          grep '^CONFIG_TARGET' .config | head -30
+          echo "=== 7. defconfig 输出里 rtl9617c 相关 ==="
+          grep -i 'rtl9617c' /tmp/defconfig.log | head -30 || echo "无 rtl9617c 日志"
+
+          
       - name: Validate configuration
         run: |
           cd "$CACHE_ROOT"
@@ -519,7 +541,7 @@ jobs:
           path: |
             ${{ env.CACHE_ROOT }}/staging_dir/host*
             ${{ env.CACHE_ROOT }}/staging_dir/tool*
-
+                        
       - name: Download packages
         if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
         run: |
@@ -530,6 +552,33 @@ jobs:
           done
           find dl -size -1024c -type f -delete 2>/dev/null || true
           echo "dl 文件数: $(ls -1 dl 2>/dev/null | wc -l)"
+          
+      - name: Pre-fetch shadowsocks-rust cargo deps
+        if: ${{ env.BUILD_SCOPE != 'toolchain-only' }}
+        run: |
+          cd "$CACHE_ROOT"
+          TARBALL=$(ls dl/shadowsocks-rust-*.tar.* 2>/dev/null | head -1)
+          if [ -n "$TARBALL" ]; then
+            TMPDIR=$(mktemp -d)
+            tar -xf "$TARBALL" -C "$TMPDIR"
+            SRCDIR=$(find "$TMPDIR" -maxdepth 2 -name Cargo.toml -exec dirname {} \; | head -1)
+            if [ -n "$SRCDIR" ] && [ -f "$SRCDIR/Cargo.lock" ]; then
+              echo "从 $SRCDIR 拉取 Cargo 依赖..."
+              (cd "$SRCDIR" && CARGO_HOME="$CACHE_ROOT/staging_dir/hostpkg/cargo" \
+                "$CACHE_ROOT/staging_dir/host/bin/cargo" fetch --locked) || true
+            fi
+            rm -rf "$TMPDIR"
+          fi
+
+          # 验证 aes crate 是否已进缓存
+          if [ -d "$CACHE_ROOT/staging_dir/hostpkg/cargo/registry/cache" ]; then
+            AES_FOUND=$(find "$CACHE_ROOT/staging_dir/hostpkg/cargo/registry/cache" -name 'aes-*.crate' | head -1)
+            if [ -n "$AES_FOUND" ]; then
+              echo "✅ aes crate 已缓存: $AES_FOUND"
+            else
+              echo "::warning::aes crate 未找到，编译可能仍失败"
+            fi
+          fi
 
       - name: Save dl cache
         if: ${{ steps.dl-restore.outputs.cache-hit != 'true' }}
