@@ -3,17 +3,16 @@
 # diy-part2.sh —— 默认值定制（.config 已写入、make defconfig 之前执行）
 #
 # 内容按作用时机分两组：
-#   【首次开机默认值】——改 config_generate + 写 4 个 uci-defaults
-#     1) 时区 CST-8 / Asia/Shanghai（config_generate + 99-timezone-cn）
-#     2) 主机名 = 机型名（config_generate + 96-hostname-model）
-#     3) LuCI 默认语言 zh_cn（98-luci-lang-cn）
-#     4) 默认主题 XxStyle（97-luci-theme-default）
+#   【首次开机默认值】——改 config_generate + 写 3 个 uci-defaults
+#     1) 主机名 = 机型名（config_generate + 96-hostname-model）
+#     2) LuCI 默认语言 zh_cn（98-luci-lang-cn）
+#     3) 默认主题 XxStyle（97-luci-theme-default）
 #        主题套件本体由 diy-part1.sh 注入 luci feed。
 #   【编译期杂项】
-#     5) zoneinfo-asia 加入 .config
-#     6) WiFi 首次开机默认启用（wifi-scripts 补丁）
-#     7) 固件版本号只追加构建时间（openwrt_release / os-release）
+#     4) WiFi 首次开机默认启用（wifi-scripts 补丁）
+#     5) 固件版本号只追加构建时间（openwrt_release / os-release）
 #
+# 时区保持上游默认 GMT0 / UTC，不注入 CST-8 / Asia/Shanghai（与 crysister 固件一致）。
 # 写入 .config 的 CONFIG_PACKAGE_* 会由随后的 defconfig 展开。
 # ================================================================
 
@@ -60,45 +59,26 @@ open(p,"w",encoding="utf-8").write(s)'
 # 首次开机默认值：改 config_generate + 写 uci-defaults
 # ================================================================
 
-# ---- 1. 时区 + 主机名（config_generate）----
+# ---- 1. 主机名（config_generate）----
 # 首次开机生成 /etc/config/system 时写死，从源头避免仍是 OpenWrt / ImmortalWrt。
+# 时区保持上游默认 GMT0 / UTC，不改动 config_generate 的 timezone / zonename。
 HOSTNAME_MODEL="$(profile_hostname "${PROFILE:-}")"
 
 CFG="package/base-files/files/bin/config_generate"
 if [ -f "$CFG" ]; then
-  # 上游新格式：set system.@system[-1].timezone='GMT0' / zonename='UTC'
-  # 用 -E + 分组只替换值，保留左侧 set 前缀（与主机名行同风格）。
-  # 注意 json 覆盖行 uci -q set "system.@...timezone=$timezone" 含引号，不会被匹配。
-  sed -i -E "s/(set system\.@system\[-1\]\.timezone=).*/\1'CST-8'/" "$CFG"
-  sed -i -E "s/(set system\.@system\[-1\]\.zonename=).*/\1'Asia\/Shanghai'/" "$CFG"
-  echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+  if [ -n "$HOSTNAME_MODEL" ]; then
+    sed -i -E "s/(set system\.@system\[-1\]\.hostname=).*/\1'${HOSTNAME_MODEL}'/" "$CFG"
+    echo "✅ 默认主机名 -> $HOSTNAME_MODEL (profile=${PROFILE:-})"
+  else
+    echo "::warning::无法确定主机名（PROFILE='${PROFILE:-}'），跳过"
+  fi
 else
   echo "::warning::未找到 $CFG，跳过"
 fi
 
-if [ -n "$HOSTNAME_MODEL" ] && [ -f "$CFG" ]; then
-  sed -i -E "s/(set system\.@system\[-1\]\.hostname=).*/\1'${HOSTNAME_MODEL}'/" "$CFG"
-  echo "✅ 默认主机名 -> $HOSTNAME_MODEL (profile=${PROFILE:-})"
-else
-  echo "::warning::无法确定主机名（PROFILE='${PROFILE:-}'），跳过"
-fi
-
 mkdir -p files/etc/uci-defaults
 
-# ---- 1b. 时区脚本（99-timezone-cn）：无条件写入 ----
-cat > files/etc/uci-defaults/99-timezone-cn <<'EOF'
-#!/bin/sh
-uci -q batch <<'UCI'
-set system.@system[0].zonename='Asia/Shanghai'
-set system.@system[0].timezone='CST-8'
-commit system
-UCI
-exit 0
-EOF
-chmod +x files/etc/uci-defaults/99-timezone-cn
-echo "✅ uci-defaults 时区脚本已写入"
-
-# ---- 2b. 主机名兜底（96-hostname-model）----
+# ---- 1b. 主机名兜底（96-hostname-model）----
 # sysupgrade -c 保留配置时 config_generate 不会重跑，这里仅当仍是默认值时改成机型名，
 # 不覆盖用户手动改过的主机名。
 if [ -n "$HOSTNAME_MODEL" ]; then
@@ -117,7 +97,7 @@ EOF
   echo "✅ uci-defaults 主机名兜底 -> $HOSTNAME_MODEL"
 fi
 
-# ---- 3. LuCI 默认语言 zh_cn（98-luci-lang-cn）----
+# ---- 2. LuCI 默认语言 zh_cn（98-luci-lang-cn）----
 # 翻译包安装后只在语言下拉框注册 zh_cn，不会自动切换；仅在未设置或 auto 时写入。
 cat > files/etc/uci-defaults/98-luci-lang-cn <<'EOF'
 #!/bin/sh
@@ -133,7 +113,7 @@ EOF
 chmod +x files/etc/uci-defaults/98-luci-lang-cn
 echo "✅ uci-defaults LuCI 默认语言 -> zh_cn"
 
-# ---- 4. 默认主题 XxStyle（97-luci-theme-default）----
+# ---- 3. 默认主题 XxStyle（97-luci-theme-default）----
 DEF_THEME_NAME='XxStyle'
 DEF_THEME_BASE='/luci-static/xxstyle'
 cat > files/etc/uci-defaults/97-luci-theme-default <<'EOF'
@@ -178,18 +158,10 @@ chmod +x files/etc/uci-defaults/97-luci-theme-default
 echo "✅ uci-defaults 默认主题兜底 -> $DEF_THEME_NAME ($DEF_THEME_BASE)"
 
 # ================================================================
-# 编译期杂项：时区数据库 / WiFi / 版本信息
+# 编译期杂项：WiFi / 版本信息
 # ================================================================
 
-# ---- 5. 时区数据库（uci-defaults 时区脚本与 LuCI 都需要）----
-if [ -f .config ]; then
-  pkg=zoneinfo-asia
-  sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set/d" .config
-  echo "CONFIG_PACKAGE_${pkg}=y" >> .config
-  echo "✅ $pkg 已加入 .config"
-fi
-
-# ---- 6. WiFi 首次开机默认启用 ----
+# ---- 4. WiFi 首次开机默认启用 ----
 # 上游 ucode detect 脚本 mac80211.uc 生成 /etc/config/wireless：
 #   - lyq1996/rtl9617c-openwrt (refactor)：disabled='${defaults ? 0 : 1}'，
 #     本仓库 board.d/04_wireless 只设国家码 CN、无默认 SSID，defaults 为空
@@ -208,7 +180,7 @@ else
   echo "::warning::未找到 $DETECT_UC，跳过编译期 WiFi 启用补丁"
 fi
 
-# ---- 7. 固件版本信息：只追加构建时间----
+# ---- 5. 固件版本信息：只追加构建时间----
 [ -z "$FW_BUILD_TIME" ] && FW_BUILD_TIME="$(TZ="${TZ:-Asia/Shanghai}" date '+%m-%d')"
 VER_CODE="$(sed -n 's/^CONFIG_VERSION_CODE="\(.*\)"$/\1/p' .config 2>/dev/null || true)"
 if [ -n "$VER_CODE" ]; then

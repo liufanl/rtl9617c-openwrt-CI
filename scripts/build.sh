@@ -31,4 +31,4 @@ bash "$ROOT/scripts/defconfig.sh" "$SRC"
 make -j"$(nproc)" download || make -j1 download
 make -j"$(nproc)" || make -j1 V=s
 
-echo "完成: $SRC/bin/targets/rtl9617c/generic"
+echo "完成: $SRC/bin/targets/taurus/generic"

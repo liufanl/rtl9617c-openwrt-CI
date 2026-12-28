@@ -101,6 +101,19 @@ on:
         options:
           - firmware
           - toolchain-only
+      max_parallel:
+        description: "并行机型任务数（同时编译几个机型；数值越大越占资源，定时触发默认 3）"
+        required: false
+        default: "3"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+          - "10"
       ignore_cache:
         description: "忽略缓存强制重编"
         required: false
@@ -216,7 +229,8 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 3
+      # 用户可选并行机型任务数；定时触发时 inputs 为空，兜底 3
+      max-parallel: ${{ fromJSON(inputs.max_parallel || '3') }}
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
       - name: Checkout
@@ -225,6 +239,7 @@ jobs:
       - name: Resolve source and ref
         run: |
           set -euo pipefail
+          echo "并行机型任务上限: ${{ inputs.max_parallel || '3' }}"
           case "$SOURCE" in
             crysister/*)
               REPO_URL="https://github.com/crysister/rtl9617c-immortalwrt.git"
