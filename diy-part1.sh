@@ -279,7 +279,7 @@ PLUGINS=(
   "luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|luci-app-watchdog"
   "luci-app-taskplan|https://github.com/sirpdboy/luci-app-taskplan|main|luci-app-taskplan"
   "luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|luci-app-ddns-go"
-  "luci-app-adguardhome|https://github.com/JaneCCP/luci-app-adguardhome|main|"
+  "luci-app-adguardhome|https://github.com/JaneCCP/luci-app-adguardhome|master|"
 )
 
 case "$MODE" in
