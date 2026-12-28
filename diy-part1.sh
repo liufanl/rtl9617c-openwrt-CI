@@ -17,6 +17,10 @@
 #   2) configs/*.config 中存在对应的 CONFIG_PACKAGE_<包名>=y。
 #   另注：./scripts/feeds install 读的是 feeds update 阶段的旧索引，动态拷入的
 #   新包不在其中，会静默跳过、不建符号链接，因此本脚本一律手动 ln。
+#
+# 【覆盖策略】本脚本中的 inject_luci_pkg / inject_packages_pkg 为强制覆盖模式：
+#   同名包会删除旧 feed 目录/符号链接后重新注入，PLUGINS/BACKENDS 及显式注入项
+#   会覆盖上游 feed 中的同名包。
 # ================================================================
 
 set -u
@@ -94,103 +98,44 @@ clone() {
 
 pkg_present() { find package -maxdepth 6 \( -type d -o -type l \) -name "$1" 2>/dev/null | grep -q .; }
 
+# 【强制覆盖】拷包进 luci feed 并建符号链接，同名包会被覆盖
+# $1=含 Makefile 的源目录  $2=包名  $3=feed 内目录（默认 feeds/luci/extra）
 inject_luci_pkg() {
   local src="$1" name="$2" feed_dir="${3:-feeds/luci/extra}"
-  if [ -f "package/feeds/luci/$name/Makefile" ]; then
-    echo "跳过 $name：luci feed 符号链接已就绪"
-    return 0
-  fi
   [ -f "$src/Makefile" ] || { echo "::warning::$name 无 Makefile，跳过"; return 0; }
   mkdir -p "$feed_dir" package/feeds/luci
-  rm -rf "package/custom/$name"
-  [ -d "$feed_dir/$name" ] || cp -r "$src" "$feed_dir/$name"
+  rm -rf "package/custom/$name" "$feed_dir/$name" "package/feeds/luci/$name"
+  cp -r "$src" "$feed_dir/$name"
   ln -sfn "../../../$feed_dir/$name" "package/feeds/luci/$name"
-  echo "✅ $name -> $feed_dir/$name (+ luci feed 符号链接)"
+  echo "✅ 已覆盖注入 $name -> $feed_dir/$name (+ luci feed 符号链接)"
 }
 
+# 【强制覆盖】拷包进 packages feed 并建符号链接，同名包会被覆盖
+# $1=含 Makefile 的源目录  $2=包名  $3=feed 内子目录（如 net）
 inject_packages_pkg() {
   local src="$1" name="$2" feed_dir="feeds/packages/$3"
-  if [ -d "$feed_dir/$name" ] && [ -e "package/feeds/packages/$name" ]; then
-    echo "跳过 $name：packages feed 目录与符号链接均已就绪"
-    return 0
-  fi
   [ -f "$src/Makefile" ] || {
     echo "::warning::$name 源文件缺失，跳过（apk install 可能报 no such package）"
     return 0
   }
   mkdir -p "$feed_dir" package/feeds/packages
-  rm -rf "package/custom/$name"
-  [ -d "$feed_dir/$name" ] || cp -r "$src" "$feed_dir/$name"
+  rm -rf "package/custom/$name" "$feed_dir/$name" "package/feeds/packages/$name"
+  cp -r "$src" "$feed_dir/$name"
   ln -sfn "../../../$feed_dir/$name" "package/feeds/packages/$name"
   if [ -f "package/feeds/packages/$name/Makefile" ]; then
-    echo "✅ $name: $feed_dir + package 符号链接就绪"
+    echo "✅ 已覆盖注入 $name: $feed_dir + package 符号链接"
   else
     echo "::error::$name 符号链接无效，依赖将缺失"
   fi
 }
 
-# ---- 1.4 禁用 qos v1 + 打断 FTTR 递归依赖 ----
-# QOS_V1_MK=$(find feeds/rtl9617c -path '*luci-app-rtl9617c-qos/Makefile' 2>/dev/null | head -1)
-# if [ -n "$QOS_V1_MK" ]; then
-#   mv "$QOS_V1_MK" "${QOS_V1_MK}.disabled"
-#   echo "✅ 已禁用 qos v1 Makefile: $QOS_V1_MK"
-# fi
-#
-# # 按包定义符号定位 openwrt-fttr 的 Makefile
-# FTTR_MKS=$(grep -rl 'define Package/openwrt-fttr' feeds package 2>/dev/null)
-# if [ -n "$FTTR_MKS" ]; then
-#   for mk in $FTTR_MKS; do
-#     mv "$mk" "${mk}.disabled"
-#     echo "✅ 已禁用 openwrt-fttr Makefile: $mk"
-#   done
-# else
-#   echo "::warning::未找到 define Package/openwrt-fttr 的 Makefile"
-# fi
-
-
-# ---- 1.5 修复 helloworld/dns2tcp 哈希不匹配（git 打包哈希不稳定）----
-# DNS2TCP_MK=$(find feeds/helloworld -path '*/dns2tcp/Makefile' 2>/dev/null | head -1)
-# if [ -n "$DNS2TCP_MK" ]; then
-#   sed -i 's/^PKG_HASH:=.*/PKG_HASH:=skip/; s/^PKG_MIRROR_HASH:=.*/PKG_MIRROR_HASH:=skip/' "$DNS2TCP_MK"
-#   echo "✅ 已跳过 dns2tcp 哈希校验: $DNS2TCP_MK"
-# else
-#   echo "未找到 helloworld/dns2tcp Makefile，跳过哈希修复"
-# fi
-
-# ---- 1.6 修复 helloworld/lua-neturl 的 APK 版本格式 ----
-# LUA_NETURL_MK=$(find feeds/helloworld -path '*/lua-neturl/Makefile' 2>/dev/null | head -1)
-# if [ -n "$LUA_NETURL_MK" ]; then
-#   # 把 PKG_VERSION:=1.1-1 改成 PKG_VERSION:=1.1（去掉 -1 后缀）
-#   sed -i 's/^PKG_VERSION:=\([0-9.]*\)-[0-9]*$/PKG_VERSION:=\1/' "$LUA_NETURL_MK"
-#   echo "✅ 已修复 lua-neturl APK 版本格式: $LUA_NETURL_MK"
-#   grep '^PKG_VERSION' "$LUA_NETURL_MK"
-# else
-#   echo "未找到 helloworld/lua-neturl Makefile，跳过版本修复"
-# fi
-
 # ---- 1.7 修复 helloworld/shadowsocks-rust 静态 libstd（绕过 libstd-rust 依赖）----
 SS_RUST_MK=$(find feeds/helloworld -path '*/shadowsocks-rust/Makefile' 2>/dev/null | head -1)
 if [ -n "$SS_RUST_MK" ]; then
-  # 在 include package.mk 之前插入 RUST_PREFER_DYNAMIC:=0
   sed -i '/^include \$(INCLUDE_DIR)\/package.mk/i RUST_PREFER_DYNAMIC:=0' "$SS_RUST_MK"
   echo "✅ 已为 helloworld/shadowsocks-rust 启用静态 libstd 链接: $SS_RUST_MK"
 else
   echo "未找到 helloworld/shadowsocks-rust Makefile，跳过静态链接修复"
-fi
-
-# ---- 1.8 注入 3proxy（上游 scripts/openwrt/ 自带 OpenWrt 包定义）----
-if [ ! -d "package/3proxy" ]; then
-  TP_TMP="$(mktemp -d)/3proxy"
-  if clone "https://github.com/3proxy/3proxy.git" "$TP_TMP" "master" && [ -d "$TP_TMP/scripts/openwrt" ]; then
-    mkdir -p package/3proxy
-    cp -r "$TP_TMP/scripts/openwrt/." package/3proxy/
-    echo "✅ 已从 3proxy 上游 scripts/openwrt/ 注入 OpenWrt 包定义"
-  else
-    echo "::warning::3proxy 上游拉取失败或 scripts/openwrt/ 不存在，跳过注入"
-  fi
-  rm -rf "$TP_TMP"
-else
-  echo "3proxy 已存在，跳过注入"
 fi
 
 # ================================================================
@@ -216,42 +161,33 @@ if [ -f "$TTYD_FIX_PATCH" ]; then
   done
 fi
 
-# ---- 2.2 XxStyle 主题 4 件套（luci feed）----
+# ---- 2.2 XxStyle 主题 4 件套（强制覆盖）----
 XXSTYLE_PKGS="luci-theme-xxstyle luci-app-xxstyle xxstyle-data xxstyle-stun"
 XX_FEED_DIR="feeds/luci/xxstyle-suite"
-need_xxstyle=0
-for p in $XXSTYLE_PKGS; do [ -f "package/feeds/luci/$p/Makefile" ] || need_xxstyle=1; done
-if [ "$need_xxstyle" -eq 1 ]; then
-  xxtmp="$(mktemp -d)/xxstyle"
-  if clone "https://github.com/xxosdev/luci-theme-xxstyle" "$xxtmp" "main" && [ -d "$xxtmp/packages" ]; then
-    for p in $XXSTYLE_PKGS; do
-      inject_luci_pkg "$xxtmp/packages/$p" "$p" "$XX_FEED_DIR"
-    done
-  else
-    echo "::warning::XxStyle 套件拉取失败，固件将不含 xxstyle 主题"
-  fi
-else
-  echo "XxStyle 4 件套 luci feed 符号链接已齐全，跳过拉取"
-fi
-
-# ---- 2.3 IPTV v2 依赖（packages feed）----
-IPTV_SRC=""
-for p in msd_lite rtp2httpd; do
-  if [ -d "feeds/packages/net/$p" ] && [ -e "package/feeds/packages/$p" ]; then
-    echo "跳过 $p：packages feed 目录与符号链接均已就绪"
-    continue
-  fi
-  if [ -z "$IPTV_SRC" ]; then
-    IPTV_SRC="$(mktemp -d)/packages"
-    clone "https://github.com/immortalwrt/packages" "$IPTV_SRC" "master" \
-      || echo "::warning::IPTV 依赖源拉取失败，固件将缺 msd_lite/rtp2httpd"
-  fi
-  src=""
-  for cand in "$IPTV_SRC/net/$p" "$IPTV_SRC/packages/net/$p"; do
-    [ -f "$cand/Makefile" ] && { src="$cand"; break; }
+xxtmp="$(mktemp -d)/xxstyle"
+if clone "https://github.com/xxosdev/luci-theme-xxstyle" "$xxtmp" "main" && [ -d "$xxtmp/packages" ]; then
+  for p in $XXSTYLE_PKGS; do
+    inject_luci_pkg "$xxtmp/packages/$p" "$p" "$XX_FEED_DIR"
   done
-  inject_packages_pkg "$src" "$p" "net"
-done
+else
+  echo "::warning::XxStyle 套件拉取失败，固件将不含 xxstyle 主题"
+fi
+rm -rf "$xxtmp"
+
+# ---- 2.3 IPTV v2 依赖（强制覆盖）----
+IPTV_SRC="$(mktemp -d)/packages"
+if clone "https://github.com/immortalwrt/packages" "$IPTV_SRC" "master"; then
+  for p in msd_lite rtp2httpd; do
+    src=""
+    for cand in "$IPTV_SRC/net/$p" "$IPTV_SRC/packages/net/$p"; do
+      [ -f "$cand/Makefile" ] && { src="$cand"; break; }
+    done
+    inject_packages_pkg "$src" "$p" "net"
+  done
+else
+  echo "::warning::IPTV 依赖源拉取失败，固件将缺 msd_lite/rtp2httpd"
+fi
+rm -rf "$IPTV_SRC"
 
 # ================================================================
 # 第三部分：模式分流
@@ -265,37 +201,34 @@ fi
 # 第四部分：common / all 层
 # ================================================================
 
-# ---- 4.1 KMS（vlmcsd）—— common / all ----
+# ---- 4.1 KMS（vlmcsd）—— common / all（强制覆盖）----
 case "$MODE" in
   common|all)
-    if ! pkg_present luci-app-vlmcsd || ! pkg_present vlmcsd; then
-      vltmp="$(mktemp -d)/vlmcsd"
-      if clone "https://github.com/immortalwrt/luci" "$vltmp/luci" "master"; then
-        inject_luci_pkg "$vltmp/luci/applications/luci-app-vlmcsd" luci-app-vlmcsd
-      fi
-      if clone "https://github.com/immortalwrt/packages" "$vltmp/pkgs" "master"; then
-        inject_packages_pkg "$vltmp/pkgs/net/vlmcsd" vlmcsd net
-      fi
+    vltmp="$(mktemp -d)/vlmcsd"
+    if clone "https://github.com/immortalwrt/luci" "$vltmp/luci" "master"; then
+      inject_luci_pkg "$vltmp/luci/applications/luci-app-vlmcsd" luci-app-vlmcsd
     fi
+    if clone "https://github.com/immortalwrt/packages" "$vltmp/pkgs" "master"; then
+      inject_packages_pkg "$vltmp/pkgs/net/vlmcsd" vlmcsd net
+    fi
+    rm -rf "$vltmp"
     ;;
 esac
 
-# ---- 4.2 lumen —— common / all ----
+# ---- 4.2 lumen —— common / all（强制覆盖）----
 case "$MODE" in
   common|all)
-    if [ ! -f "package/feeds/luci/luci-app-lumen/Makefile" ]; then
-      lmtmp="$(mktemp -d)/lumen"
-      if clone "https://github.com/xxosdev/luci-app-lumen" "$lmtmp" "main"; then
-        inject_luci_pkg "$lmtmp" "luci-app-lumen"
-      else
-        echo "::warning::luci-app-lumen 拉取失败，跳过"
-      fi
+    lmtmp="$(mktemp -d)/lumen"
+    if clone "https://github.com/xxosdev/luci-app-lumen" "$lmtmp" "main"; then
+      inject_luci_pkg "$lmtmp" "luci-app-lumen"
+    else
+      echo "::warning::luci-app-lumen 拉取失败，跳过"
     fi
+    rm -rf "$lmtmp"
     ;;
 esac
 
 # ---- 4.4 插件清单：名称|仓库|分支|子目录（可空）----
-# 数组元素，可用 # 注释掉单条
 PLUGINS=(
   # 代理类
   "luci-app-openclash|https://github.com/vernesong/OpenClash|master|luci-app-openclash"
@@ -311,6 +244,7 @@ PLUGINS=(
   "luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|luci-app-watchdog"
   "luci-app-taskplan|https://github.com/sirpdboy/luci-app-taskplan|main|luci-app-taskplan"
   "luci-app-ddns-go|https://github.com/xxosdev/luci-app-ddns-go|main|luci-app-ddns-go"
+  "luci-app-adguardhome|https://github.com/JaneCCP/luci-app-adguardhome|main|"
 )
 
 case "$MODE" in
@@ -327,10 +261,6 @@ esac
 
 add_plugin() {
   local name="$1" url="$2" br="$3" sub="$4"
-  if [ -f "package/feeds/luci/$name/Makefile" ] || pkg_present "$name"; then
-    echo "跳过 $name：源码树已存在同名包"
-    return 0
-  fi
   local tmp src=""
   tmp="$(mktemp -d)/src"
   if ! clone "$url" "$tmp" "$br"; then
@@ -359,9 +289,7 @@ for entry in "${PLUGINS[@]}"; do
   esac
 done
 
-# ---- 4.5 monorepo 后端依赖（packages feed，表驱动）----
-# 前端包名|后端仓库|分支|"包名:feed子目录 包名:子目录 ..."
-# 数组元素，可用 # 注释掉单条
+# ---- 4.5 monorepo 后端依赖（packages feed，表驱动，强制覆盖）----
 BACKENDS=(
   "luci-app-lucky|https://github.com/sirpdboy/luci-app-lucky|main|lucky:net"
   "luci-app-watchdog|https://github.com/sirpdboy/luci-app-watchdog|main|watchdog:net"
@@ -371,31 +299,17 @@ BACKENDS=(
 
 inject_backends() {
   local front="$1" url="$2" br="$3" list="$4"
-  local need=0 item p
-  for item in $list; do
-    p="${item%%:*}"
-    pkg_present "$p" || need=1
-  done
-  if [ "$need" -eq 0 ]; then
-    echo "跳过 $front 后端：均已存在"
-    return 0
-  fi
-
   local tmp; tmp="$(mktemp -d)/be"
   if ! clone "$url" "$tmp" "$br"; then
     echo "::warning::$front 后端仓库拉取失败，编译可能缺依赖"
     return 0
   fi
 
-  local sub src cand
+  local sub src cand p item
   for item in $list; do
     p="${item%%:*}"
     sub="${item#*:}"
     [ "$sub" = "$item" ] && sub="net"
-    if [ -d "feeds/packages/$sub/$p" ] && [ -e "package/feeds/packages/$p" ]; then
-      echo "跳过 $p：packages feed 目录与符号链接均已就绪"
-      continue
-    fi
     src=""
     for cand in "$tmp/$p" "$tmp/packages/$p" "$tmp/$sub/$p"; do
       [ -f "$cand/Makefile" ] && { src="$cand"; break; }
@@ -420,5 +334,37 @@ inject_all_backends() {
 }
 
 inject_all_backends
+
+
+# ---- 4.6 额外后端包（packages feed，强制覆盖）----
+# 名称|仓库|分支|仓库内子目录|feed子目录
+EXTRA_PKGS=(
+  "3proxy|https://github.com/3proxy/3proxy|master|scripts/openwrt|net"
+)
+
+inject_extra_pkgs() {
+  local entry name url br sub feed_sub tmp src cand
+  for entry in "${EXTRA_PKGS[@]}"; do
+    IFS='|' read -r name url br sub feed_sub <<< "$entry"
+    [ -z "$name" ] && continue
+    tmp="$(mktemp -d)/extra"
+    if ! clone "$url" "$tmp" "$br"; then
+      echo "::warning::$name 拉取失败，跳过"
+      continue
+    fi
+    src=""
+    for cand in "$tmp/$sub" "$tmp/$name" "$tmp/packages/$name"; do
+      [ -f "$cand/Makefile" ] && { src="$cand"; break; }
+    done
+    if [ -z "$src" ]; then
+      echo "::warning::$name 未找到 Makefile（sub=$sub），跳过"
+      continue
+    fi
+    inject_packages_pkg "$src" "$name" "${feed_sub:-net}"
+  done
+}
+
+inject_extra_pkgs
+
 
 echo "diy-part1.sh 完成"
