@@ -323,6 +323,21 @@ for entry in "${PLUGINS[@]}"; do
     *" $name "*) add_plugin "$name" "$url" "$br" "$sub" ;;
   esac
 done
+for entry in "${PLUGINS[@]}"; do
+  IFS='|' read -r name url br sub <<< "$entry"
+  [ -z "$name" ] && continue
+  case " $ENABLED " in
+    *" $name "*) add_plugin "$name" "$url" "$br" "$sub" ;;
+  esac
+done
+
+# ---- luci-app-adguardhome: 确保 init 脚本有执行权限 ----
+ADG_DIR="feeds/luci/extra/luci-app-adguardhome"
+if [ -d "$ADG_DIR" ]; then
+  find "$ADG_DIR" -type f -path '*/etc/init.d/*' -exec chmod 0755 {} + 2>/dev/null || true
+  echo "✅ 已修正 luci-app-adguardhome init 脚本执行权限"
+fi
+
 
 # ---- 4.5 monorepo 后端依赖（packages feed，表驱动，强制覆盖）----
 BACKENDS=(
